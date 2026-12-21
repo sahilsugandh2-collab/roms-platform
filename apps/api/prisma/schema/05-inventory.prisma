@@ -1,0 +1,349 @@
+// Inventory: units, items, locations, balances, append-only movement ledger,
+// batches, adjustments, wastage, physical counts, inter-outlet transfers
+
+model UnitOfMeasure {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  code           String
+  name           String
+  kind           UomKind
+  factorToBase   Decimal  @db.Decimal(18, 6)
+  isSystem       Boolean  @default(false)
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
+
+  organization    Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  baseUnitItems   InventoryItem[]    @relation("BaseUnit")
+  purchaseUnitItems InventoryItem[]  @relation("PurchaseUnit")
+  recipeIngredients RecipeIngredient[]
+  requestLines    PurchaseRequestLine[]
+  orderLines      PurchaseOrderLine[]
+  receiptLines    GoodsReceiptLine[]
+  conversionsFrom UnitConversion[]   @relation("ConvFrom")
+  conversionsTo   UnitConversion[]   @relation("ConvTo")
+
+  @@unique([organizationId, code])
+  @@map("units_of_measure")
+}
+
+model UnitConversion {
+  id             String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  fromUnitId     String @db.Uuid
+  toUnitId       String @db.Uuid
+  factor         Decimal @db.Decimal(18, 6)
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  fromUnit     UnitOfMeasure @relation("ConvFrom", fields: [fromUnitId], references: [id], onDelete: Cascade)
+  toUnit       UnitOfMeasure @relation("ConvTo", fields: [toUnitId], references: [id], onDelete: Cascade)
+
+  @@unique([fromUnitId, toUnitId])
+  @@map("unit_conversions")
+}
+
+model InventoryCategory {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  name           String
+  description    String?
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  items        InventoryItem[]
+
+  @@unique([organizationId, name])
+  @@map("inventory_categories")
+}
+
+model InventoryItem {
+  id               String   @id @default(uuid()) @db.Uuid
+  organizationId   String   @db.Uuid
+  sku              String
+  name             String
+  categoryId       String?  @db.Uuid
+  baseUnitId       String   @db.Uuid
+  purchaseUnitId   String?  @db.Uuid
+  defaultSupplierId String? @db.Uuid
+  reorderLevel     Decimal  @default(0) @db.Decimal(18, 4)
+  reorderQty       Decimal? @db.Decimal(18, 4)
+  costPerBaseUnit  Decimal  @default(0) @db.Decimal(18, 6)
+  storageType      String?
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @db.Timestamptz(6)
+
+  organization    Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  category        InventoryCategory?  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  baseUnit        UnitOfMeasure       @relation("BaseUnit", fields: [baseUnitId], references: [id], onDelete: Restrict)
+  purchaseUnit    UnitOfMeasure?      @relation("PurchaseUnit", fields: [purchaseUnitId], references: [id], onDelete: Restrict)
+  defaultSupplier Supplier?           @relation("DefaultSupplier", fields: [defaultSupplierId], references: [id], onDelete: SetNull)
+  balances        StockBalance[]
+  movements       StockMovement[]
+  batches         StockBatch[]
+  recipeIngredients RecipeIngredient[]
+  supplierItems   SupplierItem[]
+  requestLines    PurchaseRequestLine[]
+  orderLines      PurchaseOrderLine[]
+  receiptLines    GoodsReceiptLine[]
+  adjustments     StockAdjustment[]
+  wastages        WastageRecord[]
+  countLines      StockCountLine[]
+  transferLines   StockTransferLine[]
+
+  @@unique([organizationId, sku])
+  @@index([organizationId, isActive])
+  @@map("inventory_items")
+}
+
+model InventoryLocation {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  outletId       String       @db.Uuid
+  name           String
+  code           String
+  type           LocationType @default(MAIN_STORE)
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @db.Timestamptz(6)
+
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  outlet         Outlet             @relation(fields: [outletId], references: [id], onDelete: Restrict)
+  balances       StockBalance[]
+  movements      StockMovement[]
+  batches        StockBatch[]
+  stockCounts    StockCount[]
+  goodsReceipts  GoodsReceipt[]
+  adjustments    StockAdjustment[]
+  wastages       WastageRecord[]
+  transfersOut   StockTransfer[]    @relation("TransferFromLocation")
+  transfersIn    StockTransfer[]    @relation("TransferToLocation")
+
+  @@unique([outletId, code])
+  @@map("inventory_locations")
+}
+
+model StockBalance {
+  id              String   @id @default(uuid()) @db.Uuid
+  organizationId  String   @db.Uuid
+  outletId        String   @db.Uuid
+  locationId      String   @db.Uuid
+  inventoryItemId String   @db.Uuid
+  onHand          Decimal  @default(0) @db.Decimal(18, 4)
+  reserved        Decimal  @default(0) @db.Decimal(18, 4)
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(6)
+
+  organization  Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  outlet        Outlet        @relation(fields: [outletId], references: [id], onDelete: Restrict)
+  location      InventoryLocation @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+
+  @@unique([locationId, inventoryItemId])
+  @@index([outletId, inventoryItemId])
+  @@map("stock_balances")
+}
+
+model StockBatch {
+  id              String    @id @default(uuid()) @db.Uuid
+  organizationId  String    @db.Uuid
+  outletId        String    @db.Uuid
+  locationId      String    @db.Uuid
+  inventoryItemId String    @db.Uuid
+  batchNo         String
+  expiryDate      DateTime? @db.Date
+  receivedQty     Decimal   @db.Decimal(18, 4)
+  remainingQty    Decimal   @default(0) @db.Decimal(18, 4)
+  unitCost        Decimal   @default(0) @db.Decimal(18, 6)
+  sourceType      String?
+  sourceId        String?   @db.Uuid
+  createdAt       DateTime  @default(now()) @db.Timestamptz(6)
+
+  organization  Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  outlet        Outlet        @relation(fields: [outletId], references: [id], onDelete: Restrict)
+  location      InventoryLocation @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  movements     StockMovement[]
+
+  @@index([locationId, inventoryItemId, expiryDate])
+  @@map("stock_batches")
+}
+
+/// Append-only stock ledger. `quantity` is the signed change to on-hand stock,
+/// `reservedDelta` is the signed change to reserved stock. Every movement stores
+/// the resulting balances and its source document. Rows are never updated/deleted
+/// (enforced by a database trigger); corrections are posted as REVERSAL entries.
+model StockMovement {
+  id             String            @id @default(uuid()) @db.Uuid
+  organizationId String            @db.Uuid
+  outletId       String            @db.Uuid
+  locationId     String            @db.Uuid
+  inventoryItemId String           @db.Uuid
+  batchId        String?           @db.Uuid
+  movementType   StockMovementType
+  quantity       Decimal           @default(0) @db.Decimal(18, 4)
+  reservedDelta  Decimal           @default(0) @db.Decimal(18, 4)
+  onHandAfter    Decimal           @default(0) @db.Decimal(18, 4)
+  reservedAfter  Decimal           @default(0) @db.Decimal(18, 4)
+  unitCost       Decimal?          @db.Decimal(18, 6)
+  totalCost      Decimal?          @db.Decimal(16, 4)
+  sourceType     String
+  sourceId       String            @db.Uuid
+  sourceLineId   String            @db.Uuid
+  referenceNo    String?
+  reason         String?
+  notes          String?
+  reversalOfId   String?           @db.Uuid
+  createdByUserId String?          @db.Uuid
+  approvedByUserId String?         @db.Uuid
+  createdAt      DateTime          @default(now()) @db.Timestamptz(6)
+
+  organization  Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  outlet        Outlet           @relation(fields: [outletId], references: [id], onDelete: Restrict)
+  location      InventoryLocation @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  inventoryItem InventoryItem    @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  batch         StockBatch?      @relation(fields: [batchId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reversalOf    StockMovement?   @relation("MovementReversal", fields: [reversalOfId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reversals     StockMovement[]  @relation("MovementReversal")
+
+  @@unique([sourceType, sourceId, sourceLineId, movementType])
+  @@index([outletId, createdAt])
+  @@index([inventoryItemId, createdAt])
+  @@index([outletId, locationId, inventoryItemId])
+  @@index([movementType])
+  @@map("stock_movements")
+}
+
+model StockAdjustment {
+  id                String           @id @default(uuid()) @db.Uuid
+  organizationId    String           @db.Uuid
+  outletId          String           @db.Uuid
+  locationId        String           @db.Uuid
+  inventoryItemId   String           @db.Uuid
+  quantityDelta     Decimal          @db.Decimal(18, 4)
+  reason            String
+  status            AdjustmentStatus @default(PENDING)
+  requestedByUserId String           @db.Uuid
+  approvedByUserId  String?          @db.Uuid
+  decidedAt         DateTime?        @db.Timestamptz(6)
+  decisionNote      String?
+  movementId        String?          @db.Uuid
+  createdAt         DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime         @updatedAt @db.Timestamptz(6)
+
+  organization  Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  outlet        Outlet           @relation(fields: [outletId], references: [id], onDelete: Restrict)
+  location      InventoryLocation @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  inventoryItem InventoryItem    @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+
+  @@index([outletId, status])
+  @@map("stock_adjustments")
+}
+
+model WastageRecord {
+  id              String   @id @default(uuid()) @db.Uuid
+  organizationId  String   @db.Uuid
+  outletId        String   @db.Uuid
+  locationId      String   @db.Uuid
+  inventoryItemId String   @db.Uuid
+  quantity        Decimal  @db.Decimal(18, 4)
+  reason          String
+  notes           String?
+  movementId      String?  @db.Uuid
+  recordedByUserId String
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+
+  organization  Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  outlet        Outlet            @relation(fields: [outletId], references: [id], onDelete: Restrict)
+  location      InventoryLocation @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  inventoryItem InventoryItem     @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+
+  @@index([outletId, createdAt])
+  @@map("wastage_records")
+}
+
+model StockCount {
+  id               String           @id @default(uuid()) @db.Uuid
+  organizationId   String           @db.Uuid
+  outletId         String           @db.Uuid
+  locationId       String           @db.Uuid
+  status           StockCountStatus @default(DRAFT)
+  notes            String?
+  createdByUserId  String
+  submittedByUserId String?
+  submittedAt      DateTime?        @db.Timestamptz(6)
+  approvedByUserId String?
+  approvedAt       DateTime?        @db.Timestamptz(6)
+  createdAt        DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime         @updatedAt @db.Timestamptz(6)
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  outlet       Outlet           @relation(fields: [outletId], references: [id], onDelete: Restrict)
+  location     InventoryLocation @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  lines        StockCountLine[]
+
+  @@index([outletId, status])
+  @@map("stock_counts")
+}
+
+model StockCountLine {
+  id              String   @id @default(uuid()) @db.Uuid
+  stockCountId    String   @db.Uuid
+  inventoryItemId String   @db.Uuid
+  systemQty       Decimal  @db.Decimal(18, 4)
+  countedQty      Decimal? @db.Decimal(18, 4)
+  variance        Decimal? @db.Decimal(18, 4)
+  movementId      String?  @db.Uuid
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+
+  stockCount    StockCount    @relation(fields: [stockCountId], references: [id], onDelete: Cascade)
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+
+  @@unique([stockCountId, inventoryItemId])
+  @@map("stock_count_lines")
+}
+
+model StockTransfer {
+  id               String         @id @default(uuid()) @db.Uuid
+  organizationId   String         @db.Uuid
+  transferNumber   String
+  fromOutletId     String         @db.Uuid
+  fromLocationId   String         @db.Uuid
+  toOutletId       String         @db.Uuid
+  toLocationId     String         @db.Uuid
+  status           TransferStatus @default(REQUESTED)
+  requestedByUserId String
+  shippedByUserId  String?        @db.Uuid
+  shippedAt        DateTime?      @db.Timestamptz(6)
+  receivedByUserId String?        @db.Uuid
+  receivedAt       DateTime?      @db.Timestamptz(6)
+  notes            String?
+  createdAt        DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime       @updatedAt @db.Timestamptz(6)
+
+  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  fromOutlet   Outlet               @relation("TransferFromOutlet", fields: [fromOutletId], references: [id], onDelete: Restrict)
+  toOutlet     Outlet               @relation("TransferToOutlet", fields: [toOutletId], references: [id], onDelete: Restrict)
+  fromLocation InventoryLocation    @relation("TransferFromLocation", fields: [fromLocationId], references: [id], onDelete: Restrict)
+  toLocation   InventoryLocation    @relation("TransferToLocation", fields: [toLocationId], references: [id], onDelete: Restrict)
+  lines        StockTransferLine[]
+
+  @@unique([organizationId, transferNumber])
+  @@index([fromOutletId, status])
+  @@index([toOutletId, status])
+  @@map("stock_transfers")
+}
+
+model StockTransferLine {
+  id              String  @id @default(uuid()) @db.Uuid
+  stockTransferId String  @db.Uuid
+  inventoryItemId String  @db.Uuid
+  quantity        Decimal @db.Decimal(18, 4)
+  unitCost        Decimal? @db.Decimal(18, 6)
+  outMovementId   String? @db.Uuid
+  inMovementId    String? @db.Uuid
+
+  transfer      StockTransfer @relation(fields: [stockTransferId], references: [id], onDelete: Cascade)
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+
+  @@unique([stockTransferId, inventoryItemId])
+  @@map("stock_transfer_lines")
+}

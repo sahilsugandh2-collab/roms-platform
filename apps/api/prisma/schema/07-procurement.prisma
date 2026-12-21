@@ -1,0 +1,242 @@
+// Procurement: suppliers, purchase requests, purchase orders, goods receipts, invoices, payments
+
+model Supplier {
+  id               String   @id @default(uuid()) @db.Uuid
+  organizationId   String   @db.Uuid
+  name             String
+  contactPerson    String?
+  phone            String?
+  email            String?
+  address          String?
+  gstin            String?
+  paymentTermsDays Int      @default(0)
+  notes            String?
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @db.Timestamptz(6)
+
+  organization    Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  items           SupplierItem[]
+  defaultForItems InventoryItem[] @relation("DefaultSupplier")
+  purchaseOrders  PurchaseOrder[]
+  invoices        SupplierInvoice[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId, isActive])
+  @@map("suppliers")
+}
+
+model SupplierItem {
+  id                String   @id @default(uuid()) @db.Uuid
+  supplierId        String   @db.Uuid
+  inventoryItemId   String   @db.Uuid
+  supplierSku       String?
+  lastPurchasePrice Decimal? @db.Decimal(14, 4)
+  leadTimeDays      Int?
+  isPreferred       Boolean  @default(false)
+  createdAt         DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @db.Timestamptz(6)
+
+  supplier      Supplier      @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+
+  @@unique([supplierId, inventoryItemId])
+  @@map("supplier_items")
+}
+
+model PurchaseRequest {
+  id                String                @id @default(uuid()) @db.Uuid
+  organizationId    String                @db.Uuid
+  outletId          String                @db.Uuid
+  requestNumber     String
+  requestedByUserId String
+  requiredByDate    DateTime?             @db.Date
+  status            PurchaseRequestStatus @default(PENDING_APPROVAL)
+  notes             String?
+  totalEstimated    Decimal               @default(0) @db.Decimal(14, 2)
+  approvedByUserId  String?               @db.Uuid
+  decidedAt         DateTime?             @db.Timestamptz(6)
+  decisionNote      String?
+  createdAt         DateTime              @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime              @updatedAt @db.Timestamptz(6)
+
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  outlet         Outlet              @relation(fields: [outletId], references: [id], onDelete: Restrict)
+  lines          PurchaseRequestLine[]
+  purchaseOrders PurchaseOrder[]
+
+  @@unique([outletId, requestNumber])
+  @@index([outletId, status])
+  @@map("purchase_requests")
+}
+
+model PurchaseRequestLine {
+  id                String  @id @default(uuid()) @db.Uuid
+  purchaseRequestId String  @db.Uuid
+  inventoryItemId   String  @db.Uuid
+  quantity          Decimal @db.Decimal(18, 4)
+  unitId            String  @db.Uuid
+  estimatedUnitPrice Decimal @default(0) @db.Decimal(14, 4)
+  estimatedTotal    Decimal @default(0) @db.Decimal(14, 2)
+  notes             String?
+
+  purchaseRequest PurchaseRequest @relation(fields: [purchaseRequestId], references: [id], onDelete: Cascade)
+  inventoryItem   InventoryItem   @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  unit            UnitOfMeasure   @relation(fields: [unitId], references: [id], onDelete: Restrict)
+
+  @@map("purchase_request_lines")
+}
+
+model PurchaseOrder {
+  id                   String              @id @default(uuid()) @db.Uuid
+  organizationId       String              @db.Uuid
+  outletId             String              @db.Uuid
+  poNumber             String
+  supplierId           String              @db.Uuid
+  purchaseRequestId    String?             @db.Uuid
+  status               PurchaseOrderStatus @default(ISSUED)
+  expectedDeliveryDate DateTime?           @db.Date
+  notes                String?
+  subtotal             Decimal             @default(0) @db.Decimal(14, 2)
+  taxTotal             Decimal             @default(0) @db.Decimal(14, 2)
+  grandTotal           Decimal             @default(0) @db.Decimal(14, 2)
+  createdByUserId      String
+  approvedByUserId     String?             @db.Uuid
+  issuedAt             DateTime            @default(now()) @db.Timestamptz(6)
+  createdAt            DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt            DateTime            @updatedAt @db.Timestamptz(6)
+
+  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  outlet          Outlet           @relation(fields: [outletId], references: [id], onDelete: Restrict)
+  supplier        Supplier         @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  purchaseRequest PurchaseRequest? @relation(fields: [purchaseRequestId], references: [id], onDelete: SetNull)
+  lines           PurchaseOrderLine[]
+  receipts        GoodsReceipt[]
+  invoices        SupplierInvoice[]
+
+  @@unique([outletId, poNumber])
+  @@index([outletId, status])
+  @@map("purchase_orders")
+}
+
+model PurchaseOrderLine {
+  id              String  @id @default(uuid()) @db.Uuid
+  purchaseOrderId String  @db.Uuid
+  inventoryItemId String  @db.Uuid
+  quantity        Decimal @db.Decimal(18, 4)
+  unitId          String  @db.Uuid
+  unitPrice       Decimal @db.Decimal(14, 4)
+  taxRate         Decimal @default(5) @db.Decimal(6, 3)
+  lineTotal       Decimal @db.Decimal(14, 2)
+  receivedQty     Decimal @default(0) @db.Decimal(18, 4)
+
+  purchaseOrder PurchaseOrder     @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  inventoryItem InventoryItem     @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  unit          UnitOfMeasure     @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  receiptLines  GoodsReceiptLine[]
+
+  @@map("purchase_order_lines")
+}
+
+model GoodsReceipt {
+  id              String    @id @default(uuid()) @db.Uuid
+  organizationId  String    @db.Uuid
+  outletId        String    @db.Uuid
+  grnNumber       String
+  purchaseOrderId String    @db.Uuid
+  locationId      String    @db.Uuid
+  receivedByUserId String
+  receivedAt      DateTime  @default(now()) @db.Timestamptz(6)
+  invoiceNo       String?
+  invoiceDate     DateTime? @db.Date
+  notes           String?
+  totalValue      Decimal   @default(0) @db.Decimal(14, 2)
+  createdAt       DateTime  @default(now()) @db.Timestamptz(6)
+
+  organization  Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  outlet        Outlet            @relation(fields: [outletId], references: [id], onDelete: Restrict)
+  purchaseOrder PurchaseOrder     @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  location      InventoryLocation @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  lines         GoodsReceiptLine[]
+  invoices      SupplierInvoice[]
+
+  @@unique([outletId, grnNumber])
+  @@index([outletId, receivedAt])
+  @@map("goods_receipts")
+}
+
+model GoodsReceiptLine {
+  id               String    @id @default(uuid()) @db.Uuid
+  goodsReceiptId   String    @db.Uuid
+  purchaseOrderLineId String @db.Uuid
+  inventoryItemId  String    @db.Uuid
+  quantity         Decimal   @db.Decimal(18, 4)
+  unitId           String    @db.Uuid
+  baseQuantity     Decimal   @db.Decimal(18, 4)
+  unitCostPerBaseUnit Decimal @db.Decimal(18, 6)
+  totalCost        Decimal   @db.Decimal(14, 2)
+  batchId          String?   @db.Uuid
+  batchNo          String?
+  expiryDate       DateTime? @db.Date
+  createdAt        DateTime  @default(now()) @db.Timestamptz(6)
+
+  goodsReceipt     GoodsReceipt     @relation(fields: [goodsReceiptId], references: [id], onDelete: Cascade)
+  purchaseOrderLine PurchaseOrderLine @relation(fields: [purchaseOrderLineId], references: [id], onDelete: Restrict)
+  inventoryItem    InventoryItem    @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  unit             UnitOfMeasure    @relation(fields: [unitId], references: [id], onDelete: Restrict)
+
+  @@map("goods_receipt_lines")
+}
+
+model SupplierInvoice {
+  id             String                @id @default(uuid()) @db.Uuid
+  organizationId String                @db.Uuid
+  outletId       String                @db.Uuid
+  supplierId     String                @db.Uuid
+  purchaseOrderId String?              @db.Uuid
+  goodsReceiptId String?               @db.Uuid
+  invoiceNumber  String
+  invoiceDate    DateTime              @db.Date
+  dueDate        DateTime?             @db.Date
+  subtotal       Decimal               @db.Decimal(14, 2)
+  taxTotal       Decimal               @default(0) @db.Decimal(14, 2)
+  grandTotal     Decimal               @db.Decimal(14, 2)
+  paidAmount     Decimal               @default(0) @db.Decimal(14, 2)
+  status         SupplierInvoiceStatus @default(UNPAID)
+  notes          String?
+  createdByUserId String
+  createdAt      DateTime              @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime              @updatedAt @db.Timestamptz(6)
+
+  organization  Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  outlet        Outlet           @relation(fields: [outletId], references: [id], onDelete: Restrict)
+  supplier      Supplier         @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  purchaseOrder PurchaseOrder?   @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
+  goodsReceipt  GoodsReceipt?    @relation(fields: [goodsReceiptId], references: [id], onDelete: SetNull)
+  payments      SupplierPayment[]
+
+  @@unique([supplierId, invoiceNumber])
+  @@index([outletId, status])
+  @@map("supplier_invoices")
+}
+
+model SupplierPayment {
+  id                String   @id @default(uuid()) @db.Uuid
+  organizationId    String   @db.Uuid
+  outletId          String   @db.Uuid
+  supplierInvoiceId String   @db.Uuid
+  amount            Decimal  @db.Decimal(14, 2)
+  method            String
+  referenceNo       String?
+  paidAt            DateTime @default(now()) @db.Timestamptz(6)
+  notes             String?
+  paidByUserId      String
+  createdAt         DateTime @default(now()) @db.Timestamptz(6)
+
+  organization    Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  outlet          Outlet          @relation(fields: [outletId], references: [id], onDelete: Restrict)
+  supplierInvoice SupplierInvoice @relation(fields: [supplierInvoiceId], references: [id], onDelete: Restrict)
+
+  @@index([supplierInvoiceId])
+  @@map("supplier_payments")
+}

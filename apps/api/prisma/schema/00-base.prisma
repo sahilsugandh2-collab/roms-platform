@@ -1,0 +1,275 @@
+// ROMS — Restaurant Operations Management System
+// Prisma multi-file schema (PostgreSQL)
+//
+// Conventions
+//  - UUID primary keys (@db.Uuid) for every table
+//  - Money: Decimal(14,2) | Quantities: Decimal(18,4) | Unit costs: Decimal(18,6)
+//  - Timestamps: TIMESTAMPTZ(6); calendar dates: DATE
+//  - Every business record carries organizationId (+ outletId where applicable)
+//  - stock_movements is an append-only ledger (DB trigger added in migration)
+//  - Historical order items snapshot names, prices, taxes, modifiers and recipes
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────────────────────── ENUMS ─────────────────────────────
+
+enum OrderChannel {
+  DINE_IN
+  TAKEAWAY
+  QR
+}
+
+enum OrderStatus {
+  NEW
+  CONFIRMED
+  IN_PROGRESS
+  READY
+  SERVED
+  COMPLETED
+  CANCELLED
+}
+
+enum OrderItemStatus {
+  PENDING
+  ACCEPTED
+  IN_PROGRESS
+  READY
+  SERVED
+  CANCELLED
+}
+
+enum OrderPaymentStatus {
+  UNPAID
+  PARTIAL
+  PAID
+  PARTIALLY_REFUNDED
+  REFUNDED
+}
+
+enum PaymentMethod {
+  CASH
+  UPI
+  CARD
+  OTHER
+}
+
+enum PaymentStatus {
+  SUCCESS
+  PARTIALLY_REFUNDED
+  REFUNDED
+  FAILED
+}
+
+enum RefundStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  PROCESSED
+}
+
+enum DiscountType {
+  PERCENT
+  AMOUNT
+}
+
+enum InventoryState {
+  NOT_TRACKED
+  RESERVED
+  CONSUMED
+  RELEASED
+}
+
+enum StockMovementType {
+  OPENING
+  PURCHASE_RECEIPT
+  RESERVATION
+  RESERVATION_RELEASE
+  CONSUMPTION
+  MANUAL_ISSUE
+  WASTAGE
+  ADJUSTMENT_IN
+  ADJUSTMENT_OUT
+  TRANSFER_OUT
+  TRANSFER_IN
+  COUNT_ADJUSTMENT
+  REVERSAL
+}
+
+enum AdjustmentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum StockCountStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+}
+
+enum TransferStatus {
+  REQUESTED
+  IN_TRANSIT
+  RECEIVED
+  CANCELLED
+}
+
+enum PurchaseRequestStatus {
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  CONVERTED
+  CANCELLED
+}
+
+enum PurchaseOrderStatus {
+  ISSUED
+  PARTIALLY_RECEIVED
+  RECEIVED
+  CANCELLED
+}
+
+enum SupplierInvoiceStatus {
+  UNPAID
+  PARTIAL
+  PAID
+}
+
+enum TaskStatus {
+  PENDING
+  ACCEPTED
+  IN_PROGRESS
+  SUBMITTED
+  COMPLETED
+  REJECTED
+  CANCELLED
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum RecurrenceRule {
+  NONE
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+enum EmploymentStatus {
+  ACTIVE
+  ON_LEAVE
+  SUSPENDED
+  EXITED
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  HALF_DAY
+  ON_LEAVE
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ExpenseStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum CashSessionStatus {
+  OPEN
+  CLOSED
+}
+
+enum CashMovementType {
+  OPENING
+  CASH_SALE
+  CASH_REFUND
+  CASH_IN
+  CASH_OUT
+  CLOSING
+}
+
+enum ChecklistCategory {
+  OPENING
+  CLOSING
+  KITCHEN_HYGIENE
+  FRIDGE_TEMP
+  FOOD_QUALITY
+  CLEANING
+  EQUIPMENT
+  INCIDENT
+}
+
+enum ChecklistFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+  PER_SHIFT
+  ADHOC
+}
+
+enum ChecklistRunStatus {
+  PENDING
+  IN_PROGRESS
+  SUBMITTED
+  VERIFIED
+  REJECTED
+}
+
+enum ChecklistResult {
+  OK
+  NOT_OK
+  NA
+}
+
+enum TableStatus {
+  AVAILABLE
+  OCCUPIED
+  RESERVED
+  INACTIVE
+}
+
+enum NotificationSeverity {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+enum UomKind {
+  WEIGHT
+  VOLUME
+  COUNT
+}
+
+enum LocationType {
+  MAIN_STORE
+  KITCHEN
+  BAR
+  FRIDGE
+  FREEZER
+  OTHER
+}

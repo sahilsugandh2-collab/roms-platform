@@ -1,0 +1,32 @@
+{
+  "name": "roms-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ROMS — Multi-Outlet Restaurant Operations Management & POS Platform",
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "pnpm -r build",
+    "build:packages": "pnpm --filter \"./packages/*\" build",
+    "dev": "pnpm build:packages && concurrently -k -n api,web -c blue,green \"pnpm --filter @roms/api dev\" \"pnpm --filter @roms/web dev\"",
+    "dev:api": "pnpm --filter @roms/api dev",
+    "dev:web": "pnpm --filter @roms/web dev",
+    "start": "concurrently -k -n api,web -c blue,green \"pnpm --filter @roms/api start:prod\" \"pnpm --filter @roms/web start\"",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm --filter @roms/api test",
+    "test:e2e": "pnpm --filter @roms/api test:e2e",
+    "lint": "pnpm -r lint",
+    "db:migrate": "pnpm --filter @roms/api prisma:migrate",
+    "db:deploy": "pnpm --filter @roms/api prisma:deploy",
+    "db:seed": "pnpm --filter @roms/api db:seed",
+    "db:reset": "pnpm --filter @roms/api db:reset",
+    "db:studio": "pnpm --filter @roms/api prisma:studio",
+    "setup": "pnpm install && pnpm build:packages && pnpm db:deploy && pnpm db:seed"
+  },
+  "devDependencies": {
+    "concurrently": "9.2.1",
+    "typescript": "5.9.3"
+  }
+}

@@ -1,0 +1,325 @@
+// Identity, organization, outlets, RBAC, sessions, audit
+
+model Organization {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  legalName String?
+  phone     String?
+  email     String?
+  address   String?
+  gstin     String?
+  currency  String   @default("INR")
+  timezone  String   @default("Asia/Kolkata")
+  settings  Json     @default("{}")
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  outlets             Outlet[]
+  users               User[]
+  roles               Role[]
+  roleAssignments     UserRoleAssignment[]
+  userSessions        UserSession[]
+  passwordResetTokens PasswordResetToken[]
+  auditLogs           AuditLog[]
+  menuCategories      MenuCategory[]
+  menuItems           MenuItem[]
+  modifierGroups      ModifierGroup[]
+  kitchenStations     KitchenStation[]
+  tables              RestaurantTable[]
+  qrTokens            QrTableToken[]
+  terminals           PosTerminal[]
+  orders              Order[]
+  orderItems          OrderItem[]
+  orderStatusEvents   OrderStatusEvent[]
+  payments            Payment[]
+  refunds             Refund[]
+  cashSessions        CashSession[]
+  cashMovements       CashMovement[]
+  kitchenTickets      KitchenTicket[]
+  kitchenEvents       KitchenStatusEvent[]
+  uoms                UnitOfMeasure[]
+  unitConversions     UnitConversion[]
+  inventoryCategories InventoryCategory[]
+  inventoryItems      InventoryItem[]
+  inventoryLocations  InventoryLocation[]
+  stockBatches        StockBatch[]
+  stockBalances       StockBalance[]
+  stockMovements      StockMovement[]
+  stockAdjustments    StockAdjustment[]
+  wastageRecords      WastageRecord[]
+  stockCounts         StockCount[]
+  stockTransfers      StockTransfer[]
+  recipes             Recipe[]
+  recipeVersions      RecipeVersion[]
+  suppliers           Supplier[]
+  purchaseRequests    PurchaseRequest[]
+  purchaseOrders      PurchaseOrder[]
+  goodsReceipts       GoodsReceipt[]
+  supplierInvoices    SupplierInvoice[]
+  supplierPayments    SupplierPayment[]
+  departments         Department[]
+  employees           Employee[]
+  shifts              Shift[]
+  employeeShifts      EmployeeShift[]
+  attendanceRecords   AttendanceRecord[]
+  leaveRequests       LeaveRequest[]
+  tasks               Task[]
+  taskStatusEvents    TaskStatusEvent[]
+  expenseCategories   ExpenseCategory[]
+  expenses            Expense[]
+  checklistTemplates  ChecklistTemplate[]
+  checklistRuns       ChecklistRun[]
+  notifications       Notification[]
+  notificationPrefs   NotificationPreference[]
+  documentSequences   DocumentSequence[]
+  idempotencyKeys     IdempotencyKey[]
+}
+
+model Outlet {
+  id            String   @id @default(uuid()) @db.Uuid
+  organizationId String  @db.Uuid
+  name          String
+  code          String
+  address       String?
+  city          String?
+  state         String?
+  pincode       String?
+  phone         String?
+  email         String?
+  timezone      String   @default("Asia/Kolkata")
+  businessHours Json     @default("{}")
+  taxConfig     Json     @default("{}")
+  settings      Json     @default("{}")
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @db.Timestamptz(6)
+
+  organization       Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  roleAssignments    UserRoleAssignment[]
+  menuItemSettings   MenuItemOutletSetting[]
+  stations           KitchenStation[]
+  menuItemRoutes     MenuItemStationRoute[]
+  tables             RestaurantTable[]
+  qrTokens           QrTableToken[]
+  terminals          PosTerminal[]
+  orders             Order[]
+  orderItems         OrderItem[]
+  orderStatusEvents  OrderStatusEvent[]
+  payments           Payment[]
+  refunds            Refund[]
+  cashSessions       CashSession[]
+  cashMovements      CashMovement[]
+  kitchenTickets     KitchenTicket[]
+  kitchenEvents      KitchenStatusEvent[]
+  inventoryLocations InventoryLocation[]
+  stockBatches       StockBatch[]
+  stockBalances      StockBalance[]
+  stockMovements     StockMovement[]
+  stockAdjustments   StockAdjustment[]
+  wastageRecords     WastageRecord[]
+  stockCounts        StockCount[]
+  stockTransfersOut  StockTransfer[]         @relation("TransferFromOutlet")
+  stockTransfersIn   StockTransfer[]         @relation("TransferToOutlet")
+  purchaseRequests   PurchaseRequest[]
+  purchaseOrders     PurchaseOrder[]
+  goodsReceipts      GoodsReceipt[]
+  supplierInvoices   SupplierInvoice[]
+  supplierPayments   SupplierPayment[]
+  employees          Employee[]
+  shifts             Shift[]
+  employeeShifts     EmployeeShift[]
+  attendanceRecords  AttendanceRecord[]
+  tasks              Task[]
+  expenses           Expense[]
+  checklistTemplates ChecklistTemplate[]
+  checklistRuns      ChecklistRun[]
+  notifications      Notification[]
+  auditLogs          AuditLog[]
+  documentSequences  DocumentSequence[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId, isActive])
+  @@map("outlets")
+}
+
+model User {
+  id                 String    @id @default(uuid()) @db.Uuid
+  organizationId     String    @db.Uuid
+  email              String
+  passwordHash       String
+  fullName           String
+  phone              String?
+  avatarUrl          String?
+  isActive           Boolean   @default(true)
+  mfaEnabled         Boolean   @default(false)
+  mfaSecret          String?
+  mustChangePassword Boolean   @default(false)
+  lastLoginAt        DateTime? @db.Timestamptz(6)
+  createdAt          DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @db.Timestamptz(6)
+
+  organization      Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  sessions          UserSession[]
+  passwordResets    PasswordResetToken[]
+  roleAssignments   UserRoleAssignment[]
+  employee          Employee?
+  notifications     Notification[]
+  notificationPrefs NotificationPreference[]
+  idempotencyKeys   IdempotencyKey[]
+
+  @@unique([organizationId, email])
+  @@index([organizationId, isActive])
+  @@map("users")
+}
+
+model Role {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  code           String
+  name           String
+  description    String?
+  isSystem       Boolean  @default(false)
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @db.Timestamptz(6)
+
+  organization  Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  permissions   RolePermission[]
+  assignments   UserRoleAssignment[]
+  checklistTemplates ChecklistTemplate[]
+
+  @@unique([organizationId, code])
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique
+  module      String
+  action      String
+  description String?
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String @db.Uuid
+  permissionId String @db.Uuid
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserRoleAssignment {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  userId         String   @db.Uuid
+  roleId         String   @db.Uuid
+  outletId       String?  @db.Uuid
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role         Role         @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  outlet       Outlet?      @relation(fields: [outletId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, roleId, outletId])
+  @@index([organizationId, outletId])
+  @@map("user_role_assignments")
+}
+
+model UserSession {
+  id           String    @id @default(uuid()) @db.Uuid
+  organizationId String  @db.Uuid
+  userId       String    @db.Uuid
+  tokenHash    String    @unique
+  ipAddress    String?
+  userAgent    String?
+  expiresAt    DateTime  @db.Timestamptz(6)
+  lastSeenAt   DateTime? @db.Timestamptz(6)
+  revokedAt    DateTime? @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+  @@map("user_sessions")
+}
+
+model PasswordResetToken {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @db.Uuid
+  userId         String    @db.Uuid
+  tokenHash      String    @unique
+  expiresAt      DateTime  @db.Timestamptz(6)
+  usedAt         DateTime? @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+model AuditLog {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  outletId       String?  @db.Uuid
+  userId         String?  @db.Uuid
+  action         String
+  entityType     String
+  entityId       String?
+  before         Json?
+  after          Json?
+  reason         String?
+  metadata       Json?
+  ipAddress      String?
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  outlet       Outlet?      @relation(fields: [outletId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, createdAt])
+  @@index([entityType, entityId])
+  @@index([outletId, createdAt])
+  @@map("audit_logs")
+}
+
+model DocumentSequence {
+  id             String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  outletId       String @db.Uuid
+  key            String
+  value          Int    @default(0)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  outlet       Outlet       @relation(fields: [outletId], references: [id], onDelete: Restrict)
+
+  @@unique([outletId, key])
+  @@map("document_sequences")
+}
+
+model IdempotencyKey {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  userId         String   @db.Uuid
+  key            String
+  endpoint       String
+  requestHash    String
+  status         String   @default("COMPLETED")
+  response       Json?
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+  @@map("idempotency_keys")
+}

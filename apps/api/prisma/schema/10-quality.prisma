@@ -1,0 +1,86 @@
+// Quality & hygiene: checklist templates, runs, run items
+
+model ChecklistTemplate {
+  id             String            @id @default(uuid()) @db.Uuid
+  organizationId String            @db.Uuid
+  outletId       String?           @db.Uuid
+  title          String
+  description    String?
+  category       ChecklistCategory
+  frequency      ChecklistFrequency
+  assigneeRoleId String?           @db.Uuid
+  isActive       Boolean           @default(true)
+  createdByUserId String
+  createdAt      DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime          @updatedAt @db.Timestamptz(6)
+
+  organization Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  outlet       Outlet?                @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  assigneeRole Role?                  @relation(fields: [assigneeRoleId], references: [id], onDelete: SetNull)
+  items        ChecklistTemplateItem[]
+  runs         ChecklistRun[]
+
+  @@index([organizationId, isActive])
+  @@map("checklist_templates")
+}
+
+model ChecklistTemplateItem {
+  id            String @id @default(uuid()) @db.Uuid
+  templateId    String @db.Uuid
+  label         String
+  requiresPhoto Boolean @default(false)
+  requiresValue Boolean @default(false)
+  valueUnit     String?
+  sortOrder     Int    @default(0)
+
+  template ChecklistTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  runItems ChecklistRunItem[]
+
+  @@map("checklist_template_items")
+}
+
+model ChecklistRun {
+  id                   String              @id @default(uuid()) @db.Uuid
+  organizationId       String              @db.Uuid
+  outletId             String              @db.Uuid
+  templateId           String              @db.Uuid
+  runDate              DateTime            @db.Date
+  status               ChecklistRunStatus  @default(PENDING)
+  assignedToEmployeeId String?             @db.Uuid
+  startedByUserId      String?             @db.Uuid
+  submittedByUserId    String?             @db.Uuid
+  submittedAt          DateTime?           @db.Timestamptz(6)
+  verifiedByUserId     String?             @db.Uuid
+  verifiedAt           DateTime?           @db.Timestamptz(6)
+  notes                String?
+  verificationNote     String?
+  createdAt            DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt            DateTime            @updatedAt @db.Timestamptz(6)
+
+  organization     Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  outlet           Outlet            @relation(fields: [outletId], references: [id], onDelete: Restrict)
+  template         ChecklistTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  assignedEmployee Employee?         @relation("ChecklistAssignee", fields: [assignedToEmployeeId], references: [id], onDelete: SetNull)
+  items            ChecklistRunItem[]
+
+  @@unique([templateId, outletId, runDate])
+  @@index([outletId, status, runDate])
+  @@map("checklist_runs")
+}
+
+model ChecklistRunItem {
+  id             String           @id @default(uuid()) @db.Uuid
+  runId          String           @db.Uuid
+  templateItemId String           @db.Uuid
+  label          String
+  result         ChecklistResult?
+  value          String?
+  remarks        String?
+  photoUrl       String?
+
+  run          ChecklistRun          @relation(fields: [runId], references: [id], onDelete: Cascade)
+  templateItem ChecklistTemplateItem @relation(fields: [templateItemId], references: [id], onDelete: Restrict)
+
+  @@unique([runId, templateItemId])
+  @@map("checklist_run_items")
+}

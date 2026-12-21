@@ -1,0 +1,78 @@
+// Recipes: versioned recipes, ingredients (with optional sub-recipes)
+
+enum RecipeVersionStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+model Recipe {
+  id               String   @id @default(uuid()) @db.Uuid
+  organizationId   String   @db.Uuid
+  menuItemId       String   @unique @db.Uuid
+  name             String
+  description      String?
+  isActive         Boolean  @default(true)
+  currentVersionId String?  @unique @db.Uuid
+  createdAt        DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @db.Timestamptz(6)
+
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  menuItem       MenuItem         @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  currentVersion RecipeVersion?   @relation("CurrentVersion", fields: [currentVersionId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  versions       RecipeVersion[]  @relation("RecipeVersions")
+  subUsages      RecipeIngredient[] @relation("SubRecipe")
+
+  @@map("recipes")
+}
+
+model RecipeVersion {
+  id             String              @id @default(uuid()) @db.Uuid
+  organizationId String              @db.Uuid
+  recipeId       String              @db.Uuid
+  version        Int
+  status         RecipeVersionStatus @default(ACTIVE)
+  yieldQty       Decimal             @default(1) @db.Decimal(18, 4)
+  yieldUnit      String?
+  portionSize    String?
+  instructions   String?
+  totalCost      Decimal             @default(0) @db.Decimal(16, 4)
+  costPerServing Decimal             @default(0) @db.Decimal(16, 6)
+  effectiveFrom  DateTime            @default(now()) @db.Timestamptz(6)
+  effectiveTo    DateTime?           @db.Timestamptz(6)
+  notes          String?
+  createdByUserId String?
+  createdAt      DateTime            @default(now()) @db.Timestamptz(6)
+
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  recipe         Recipe             @relation("RecipeVersions", fields: [recipeId], references: [id], onDelete: Cascade)
+  currentForRecipe Recipe?          @relation("CurrentVersion")
+  ingredients    RecipeIngredient[]
+  orderItems     OrderItem[]
+
+  @@unique([recipeId, version])
+  @@index([organizationId])
+  @@map("recipe_versions")
+}
+
+model RecipeIngredient {
+  id               String  @id @default(uuid()) @db.Uuid
+  recipeVersionId  String  @db.Uuid
+  inventoryItemId  String? @db.Uuid
+  subRecipeId      String? @db.Uuid
+  /// Base units of the inventory item, OR servings of the sub-recipe, for the whole recipe yield
+  quantityBase     Decimal @db.Decimal(18, 4)
+  enteredQuantity  Decimal @db.Decimal(18, 4)
+  unitId           String? @db.Uuid
+  wastagePercent   Decimal @default(0) @db.Decimal(6, 3)
+  notes            String?
+  sortOrder        Int     @default(0)
+
+  recipeVersion  RecipeVersion  @relation(fields: [recipeVersionId], references: [id], onDelete: Cascade)
+  inventoryItem  InventoryItem? @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  subRecipe      Recipe?        @relation("SubRecipe", fields: [subRecipeId], references: [id], onDelete: Restrict)
+  unit           UnitOfMeasure? @relation(fields: [unitId], references: [id], onDelete: SetNull)
+
+  @@index([recipeVersionId])
+  @@index([inventoryItemId])
+  @@map("recipe_ingredients")
+}

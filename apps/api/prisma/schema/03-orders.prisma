@@ -1,0 +1,256 @@
+// Orders, order items, modifiers, status events, payments, refunds, cash drawer
+
+model Order {
+  id               String            @id @default(uuid()) @db.Uuid
+  organizationId   String            @db.Uuid
+  outletId         String            @db.Uuid
+  orderNumber      String
+  channel          OrderChannel
+  status           OrderStatus       @default(NEW)
+  paymentStatus    OrderPaymentStatus @default(UNPAID)
+  tableId          String?           @db.Uuid
+  tableName        String?
+  customerName     String?
+  customerPhone    String?
+  guestCount       Int?
+  cashierId        String?           @db.Uuid
+  waiterId         String?           @db.Uuid
+  createdByUserId  String?           @db.Uuid
+  qrTokenId        String?           @db.Uuid
+  orderNote        String?
+  subtotal         Decimal           @default(0) @db.Decimal(14, 2)
+  discountTotal    Decimal           @default(0) @db.Decimal(14, 2)
+  discountType     DiscountType?
+  discountValue    Decimal?          @db.Decimal(14, 2)
+  discountReason   String?
+  discountByUserId String?           @db.Uuid
+  taxTotal         Decimal           @default(0) @db.Decimal(14, 2)
+  roundOff         Decimal           @default(0) @db.Decimal(14, 2)
+  grandTotal       Decimal           @default(0) @db.Decimal(14, 2)
+  paidTotal        Decimal           @default(0) @db.Decimal(14, 2)
+  refundTotal      Decimal           @default(0) @db.Decimal(14, 2)
+  estimatedCost    Decimal           @default(0) @db.Decimal(14, 2)
+  placedAt         DateTime          @default(now()) @db.Timestamptz(6)
+  confirmedAt      DateTime?         @db.Timestamptz(6)
+  readyAt          DateTime?         @db.Timestamptz(6)
+  servedAt         DateTime?         @db.Timestamptz(6)
+  completedAt      DateTime?         @db.Timestamptz(6)
+  cancelledAt      DateTime?         @db.Timestamptz(6)
+  cancelReason     String?
+  delayAlertedAt   DateTime?         @db.Timestamptz(6)
+  idempotencyKey   String?
+  createdAt        DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime          @updatedAt @db.Timestamptz(6)
+
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  outlet         Outlet             @relation(fields: [outletId], references: [id], onDelete: Restrict)
+  table          RestaurantTable?   @relation(fields: [tableId], references: [id], onDelete: SetNull)
+  qrToken        QrTableToken?      @relation(fields: [qrTokenId], references: [id], onDelete: SetNull)
+  items          OrderItem[]
+  statusEvents   OrderStatusEvent[]
+  payments       Payment[]
+  refunds        Refund[]
+  kitchenTickets KitchenTicket[]
+
+  @@unique([outletId, orderNumber])
+  @@unique([organizationId, idempotencyKey])
+  @@index([outletId, status])
+  @@index([outletId, createdAt])
+  @@index([organizationId, createdAt])
+  @@index([tableId])
+  @@map("orders")
+}
+
+model OrderItem {
+  id                  String          @id @default(uuid()) @db.Uuid
+  orderId             String          @db.Uuid
+  organizationId      String          @db.Uuid
+  outletId            String          @db.Uuid
+  menuItemId          String          @db.Uuid
+  itemName            String
+  itemSku             String?
+  isVeg               Boolean         @default(true)
+  unitPrice           Decimal         @db.Decimal(14, 2)
+  quantity            Int
+  modifiersAmount     Decimal         @default(0) @db.Decimal(14, 2)
+  grossAmount         Decimal         @db.Decimal(14, 2)
+  discountAmount      Decimal         @default(0) @db.Decimal(14, 2)
+  netAmount           Decimal         @default(0) @db.Decimal(14, 2)
+  taxRate             Decimal         @default(5) @db.Decimal(6, 3)
+  taxAmount           Decimal         @default(0) @db.Decimal(14, 2)
+  lineTotal           Decimal         @db.Decimal(14, 2)
+  instructions        String?
+  status              OrderItemStatus @default(PENDING)
+  inventoryState      InventoryState  @default(NOT_TRACKED)
+  recipeVersionId     String?         @db.Uuid
+  estimatedCost       Decimal         @default(0) @db.Decimal(14, 2)
+  consumedCost        Decimal?        @db.Decimal(14, 2)
+  reservationSnapshot Json?
+  consumptionSnapshot Json?
+  acceptedAt          DateTime?       @db.Timestamptz(6)
+  startedAt           DateTime?       @db.Timestamptz(6)
+  readyAt             DateTime?       @db.Timestamptz(6)
+  servedAt            DateTime?       @db.Timestamptz(6)
+  cancelledAt         DateTime?       @db.Timestamptz(6)
+  cancelReason        String?
+  createdAt           DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime        @updatedAt @db.Timestamptz(6)
+
+  order           Order                @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  organization    Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  outlet          Outlet               @relation(fields: [outletId], references: [id], onDelete: Restrict)
+  menuItem        MenuItem             @relation(fields: [menuItemId], references: [id], onDelete: Restrict)
+  recipeVersion   RecipeVersion?       @relation(fields: [recipeVersionId], references: [id], onDelete: SetNull)
+  modifiers       OrderItemModifier[]
+  ticketItems     KitchenTicketItem[]
+
+  @@index([orderId])
+  @@index([outletId, status])
+  @@index([menuItemId])
+  @@map("order_items")
+}
+
+model OrderItemModifier {
+  id              String  @id @default(uuid()) @db.Uuid
+  orderItemId     String  @db.Uuid
+  modifierOptionId String? @db.Uuid
+  groupName       String
+  optionName      String
+  priceDelta      Decimal @db.Decimal(14, 2)
+
+  orderItem OrderItem       @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  option    ModifierOption? @relation(fields: [modifierOptionId], references: [id], onDelete: SetNull)
+
+  @@index([orderItemId])
+  @@map("order_item_modifiers")
+}
+
+model OrderStatusEvent {
+  id             String         @id @default(uuid()) @db.Uuid
+  organizationId String         @db.Uuid
+  outletId       String         @db.Uuid
+  orderId        String         @db.Uuid
+  orderItemId    String?        @db.Uuid
+  fromStatus     String?
+  toStatus       String
+  changedByUserId String?       @db.Uuid
+  reason         String?
+  createdAt      DateTime       @default(now()) @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  outlet       Outlet       @relation(fields: [outletId], references: [id], onDelete: Restrict)
+  order        Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
+  @@map("order_status_events")
+}
+
+model Payment {
+  id             String        @id @default(uuid()) @db.Uuid
+  organizationId String        @db.Uuid
+  outletId       String        @db.Uuid
+  orderId        String        @db.Uuid
+  amount         Decimal       @db.Decimal(14, 2)
+  refundedAmount Decimal       @default(0) @db.Decimal(14, 2)
+  method         PaymentMethod
+  status         PaymentStatus @default(SUCCESS)
+  referenceNo    String?
+  notes          String?
+  cashSessionId  String?       @db.Uuid
+  receivedByUserId String?     @db.Uuid
+  idempotencyKey String?
+  createdAt      DateTime      @default(now()) @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  outlet       Outlet       @relation(fields: [outletId], references: [id], onDelete: Restrict)
+  order        Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  cashSession  CashSession? @relation(fields: [cashSessionId], references: [id], onDelete: SetNull)
+  refunds      Refund[]
+
+  @@unique([organizationId, idempotencyKey])
+  @@index([orderId])
+  @@index([outletId, createdAt])
+  @@index([cashSessionId])
+  @@map("payments")
+}
+
+model Refund {
+  id                String       @id @default(uuid()) @db.Uuid
+  organizationId    String       @db.Uuid
+  outletId          String       @db.Uuid
+  refundNumber      String
+  orderId           String       @db.Uuid
+  paymentId         String?      @db.Uuid
+  amount            Decimal      @db.Decimal(14, 2)
+  reason            String
+  method            PaymentMethod
+  status            RefundStatus @default(PENDING)
+  requestedByUserId String?      @db.Uuid
+  approvedByUserId  String?      @db.Uuid
+  decisionNote      String?
+  cashSessionId     String?      @db.Uuid
+  decidedAt         DateTime?    @db.Timestamptz(6)
+  createdAt         DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime     @updatedAt @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  outlet       Outlet       @relation(fields: [outletId], references: [id], onDelete: Restrict)
+  order        Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  payment      Payment?     @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  cashSession  CashSession? @relation(fields: [cashSessionId], references: [id], onDelete: SetNull)
+
+  @@unique([outletId, refundNumber])
+  @@index([outletId, status])
+  @@index([orderId])
+  @@map("refunds")
+}
+
+model CashSession {
+  id             String            @id @default(uuid()) @db.Uuid
+  organizationId String            @db.Uuid
+  outletId       String            @db.Uuid
+  terminalId     String?           @db.Uuid
+  openedByUserId String            @db.Uuid
+  closedByUserId String?           @db.Uuid
+  openingFloat   Decimal           @db.Decimal(14, 2)
+  expectedCash   Decimal?          @db.Decimal(14, 2)
+  countedCash    Decimal?          @db.Decimal(14, 2)
+  variance       Decimal?          @db.Decimal(14, 2)
+  status         CashSessionStatus @default(OPEN)
+  notes          String?
+  closingNotes   String?
+  openedAt       DateTime          @default(now()) @db.Timestamptz(6)
+  closedAt       DateTime?         @db.Timestamptz(6)
+
+  organization Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  outlet       Outlet         @relation(fields: [outletId], references: [id], onDelete: Restrict)
+  terminal     PosTerminal?   @relation(fields: [terminalId], references: [id], onDelete: SetNull)
+  movements    CashMovement[]
+  payments     Payment[]
+  refunds      Refund[]
+  expenses     Expense[]
+
+  @@index([outletId, status])
+  @@map("cash_sessions")
+}
+
+model CashMovement {
+  id             String          @id @default(uuid()) @db.Uuid
+  organizationId String          @db.Uuid
+  outletId       String          @db.Uuid
+  cashSessionId  String          @db.Uuid
+  type           CashMovementType
+  amount         Decimal         @db.Decimal(14, 2)
+  reason         String?
+  referenceType  String?
+  referenceId    String?         @db.Uuid
+  createdByUserId String         @db.Uuid
+  createdAt      DateTime        @default(now()) @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  outlet       Outlet       @relation(fields: [outletId], references: [id], onDelete: Restrict)
+  cashSession  CashSession  @relation(fields: [cashSessionId], references: [id], onDelete: Restrict)
+
+  @@index([cashSessionId, createdAt])
+  @@map("cash_movements")
+}

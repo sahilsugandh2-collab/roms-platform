@@ -1,0 +1,76 @@
+// Kitchen Display System: tickets, ticket items, status events
+
+enum KitchenTicketStatus {
+  PENDING
+  IN_PROGRESS
+  PARTIALLY_READY
+  READY
+  CANCELLED
+}
+
+model KitchenTicket {
+  id             String              @id @default(uuid()) @db.Uuid
+  organizationId String              @db.Uuid
+  outletId       String              @db.Uuid
+  orderId        String              @db.Uuid
+  stationId      String              @db.Uuid
+  ticketNumber   String
+  status         KitchenTicketStatus @default(PENDING)
+  acceptedAt     DateTime?           @db.Timestamptz(6)
+  startedAt      DateTime?           @db.Timestamptz(6)
+  readyAt        DateTime?           @db.Timestamptz(6)
+  createdAt      DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime            @updatedAt @db.Timestamptz(6)
+
+  organization Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  outlet       Outlet                @relation(fields: [outletId], references: [id], onDelete: Restrict)
+  order        Order                 @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  station      KitchenStation        @relation(fields: [stationId], references: [id], onDelete: Restrict)
+  items        KitchenTicketItem[]
+  events       KitchenStatusEvent[]
+
+  @@unique([orderId, stationId])
+  @@index([outletId, stationId, status])
+  @@map("kitchen_tickets")
+}
+
+model KitchenTicketItem {
+  id          String          @id @default(uuid()) @db.Uuid
+  ticketId    String          @db.Uuid
+  orderItemId String          @db.Uuid
+  stationId   String          @db.Uuid
+  status      OrderItemStatus @default(PENDING)
+  acceptedAt  DateTime?       @db.Timestamptz(6)
+  startedAt   DateTime?       @db.Timestamptz(6)
+  readyAt     DateTime?       @db.Timestamptz(6)
+  createdAt   DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime        @updatedAt @db.Timestamptz(6)
+
+  ticket     KitchenTicket  @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  orderItem  OrderItem      @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  station    KitchenStation @relation(fields: [stationId], references: [id], onDelete: Restrict)
+
+  @@unique([ticketId, orderItemId])
+  @@index([stationId, status])
+  @@map("kitchen_ticket_items")
+}
+
+model KitchenStatusEvent {
+  id              String   @id @default(uuid()) @db.Uuid
+  organizationId  String   @db.Uuid
+  outletId        String   @db.Uuid
+  ticketId        String   @db.Uuid
+  orderItemId     String?  @db.Uuid
+  fromStatus      String?
+  toStatus        String
+  changedByUserId String?  @db.Uuid
+  note            String?
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  outlet       Outlet       @relation(fields: [outletId], references: [id], onDelete: Restrict)
+  ticket       KitchenTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, createdAt])
+  @@map("kitchen_status_events")
+}

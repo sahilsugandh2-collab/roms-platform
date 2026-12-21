@@ -1,0 +1,41 @@
+// In-app notifications and per-user preferences
+
+model Notification {
+  id             String              @id @default(uuid()) @db.Uuid
+  organizationId String              @db.Uuid
+  outletId       String?             @db.Uuid
+  userId         String              @db.Uuid
+  type           String
+  title          String
+  body           String
+  link           String?
+  entityType     String?
+  entityId       String?
+  severity       NotificationSeverity @default(INFO)
+  isRead         Boolean             @default(false)
+  readAt         DateTime?           @db.Timestamptz(6)
+  createdAt      DateTime            @default(now()) @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  outlet       Outlet?      @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+  @@index([organizationId, createdAt])
+  @@map("notifications")
+}
+
+model NotificationPreference {
+  id             String  @id @default(uuid()) @db.Uuid
+  organizationId String  @db.Uuid
+  userId         String  @db.Uuid
+  type           String
+  inApp          Boolean @default(true)
+  email          Boolean @default(false)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, type])
+  @@map("notification_preferences")
+}
