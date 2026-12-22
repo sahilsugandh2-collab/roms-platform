@@ -1,15 +1,22 @@
 import 'reflect-metadata';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 import { mkdirSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
 import { allowedWebOrigins } from './common/origins';
 import { StorageService } from './common/storage/storage.service';
+
+// Load local .env in development when present; production env vars take precedence.
+const envFile = resolve(process.cwd(), '.env');
+if (existsSync(envFile) && typeof process.loadEnvFile === 'function') {
+  process.loadEnvFile(envFile);
+}
 
 async function bootstrap(): Promise<void> {
   const logger = new Logger('Bootstrap');

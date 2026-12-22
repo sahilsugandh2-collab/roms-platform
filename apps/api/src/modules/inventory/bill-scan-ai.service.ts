@@ -289,7 +289,7 @@ export class BillScanAiService {
   private readonly logger = new Logger(BillScanAiService.name);
 
   getModel(): string {
-    return process.env.GEMINI_MODEL?.trim() || 'gemini-3.8-flash';
+    return process.env.GEMINI_MODEL?.trim() || 'gemini-3.6-flash';
   }
 
   isConfigured(): boolean {
@@ -353,39 +353,55 @@ export class BillScanAiService {
 
     const base64Data = params.buffer.toString('base64');
     const url = 'https://generativelanguage.googleapis.com/v1beta/interactions';
+    const candidateModels = Array.from(new Set([model, 'gemini-3.6-flash', 'gemini-3.5-flash-lite']));
 
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'x-goog-api-key': apiKey,
-        'Content-Type': 'application/json',
-        'Api-Revision': '2026-05-20',
-      },
-      body: JSON.stringify({
-        model,
-        input: [
-          { type: 'text', text: prompt },
-          {
-            type: 'image',
-            data: base64Data,
-            mime_type: params.mimeType,
-          },
-        ],
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-          schema: RESPONSE_JSON_SCHEMA,
+    let payload: any = null;
+    let usedModel = model;
+    let lastErrorStatus = 0;
+
+    for (const candidate of candidateModels) {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'x-goog-api-key': apiKey,
+          'Content-Type': 'application/json',
+          'Api-Revision': '2026-05-20',
         },
-      }),
-    });
+        body: JSON.stringify({
+          model: candidate,
+          input: [
+            { type: 'text', text: prompt },
+            {
+              type: 'image',
+              data: base64Data,
+              mime_type: params.mimeType,
+            },
+          ],
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: RESPONSE_JSON_SCHEMA,
+          },
+        }),
+      });
 
-    if (!response.ok) {
+      if (response.ok) {
+        payload = (await response.json()) as any;
+        usedModel = candidate;
+        break;
+      }
+
+      lastErrorStatus = response.status;
       const errBody = await response.text().catch(() => '');
-      this.logger.error(`Gemini API returned ${response.status}: ${errBody.slice(0, 400)}`);
-      throw new Error(`AI vision request failed (HTTP ${response.status})`);
+      this.logger.warn(`Gemini API (${candidate}) returned ${response.status}: ${errBody.slice(0, 300)}`);
+      if (response.status !== 503 && response.status !== 429 && response.status !== 404) {
+        throw new Error(`AI vision request failed (HTTP ${response.status})`);
+      }
     }
 
-    const payload = (await response.json()) as any;
+    if (!payload) {
+      throw new Error(`AI vision request failed (HTTP ${lastErrorStatus})`);
+    }
     const outputText: string =
       payload?.output_text ??
       (Array.isArray(payload?.outputs)
@@ -435,7 +451,7 @@ export class BillScanAiService {
     return {
       isDemo: false,
       aiProvider: 'gemini',
-      aiModel: model,
+      aiModel: usedModel,
       vendorName: validated.vendorName ?? null,
       billNumber: validated.billNumber ?? null,
       billDate: validated.billDate ?? null,
