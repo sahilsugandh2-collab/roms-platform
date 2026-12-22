@@ -9,6 +9,7 @@ import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
 import { allowedWebOrigins } from './common/origins';
+import { StorageService } from './common/storage/storage.service';
 
 async function bootstrap(): Promise<void> {
   const logger = new Logger('Bootstrap');
@@ -26,6 +27,24 @@ async function bootstrap(): Promise<void> {
   app.useGlobalFilters(new AllExceptionsFilter());
   app.useGlobalInterceptors(new TransformInterceptor());
   app.enableShutdownHooks();
+
+  const storage = app.get(StorageService);
+  if (storage.isSupabaseConfigured()) {
+    logger.log(`Storage driver: Supabase Storage (bucket: ${storage.supabaseBucket()})`);
+    app.getHttpAdapter().getInstance().get('/uploads/:folder/:file', async (req: any, res: any, next: any) => {
+      try {
+        const parsed = storage.validateObjectPath(String(req.params.folder || ''), String(req.params.file || ''));
+        if (!parsed) return res.status(400).json({ error: { code: 'INVALID_PATH', message: 'Invalid file path' } });
+        const signedUrl = await storage.createSignedUrl(parsed.objectPath, 3600);
+        if (!signedUrl) return next();
+        return res.redirect(302, signedUrl);
+      } catch {
+        return next();
+      }
+    });
+  } else {
+    logger.log('Storage driver: local disk (set SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY for Supabase Storage)');
+  }
 
   const uploadDir = resolve(process.cwd(), process.env.UPLOAD_DIR || './uploads');
   mkdirSync(uploadDir, { recursive: true });
