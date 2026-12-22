@@ -3,10 +3,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { BookOpen, ChefHat, Eye, Pencil, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { BookOpen, Camera, ChefHat, Eye, Pencil, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
 import { api, qs } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { errMsg, fmtDateTime, inr, num, qty, titleCase } from '@/lib/format';
+import { BillScanModal } from '@/components/bill-scan-modal';
 import {
   AccessDenied, Badge, Button, Card, EmptyState, ErrorBlock, ErrorNote, Field, Input, LoadingBlock, Modal, PageHeader, Select, StatusBadge, Table, Td, Textarea, Th,
 } from '@/components/ui';
@@ -24,6 +25,8 @@ export default function RecipesPage() {
   const { can } = useAuth();
   const canRead = can('recipes:read');
   const canManage = can('recipes:manage');
+  const canBillScan = can('inventory:bill_scan') || (can('inventory:adjust') && can('recipes:manage'));
+  const [scanOpen, setScanOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [detailId, setDetailId] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -122,6 +125,7 @@ export default function RecipesPage() {
         actions={
           <>
             <Button variant="outline" onClick={() => refetch()} loading={isFetching}><RefreshCw className="h-4 w-4" /> Refresh</Button>
+            {canBillScan ? <Button variant="secondary" onClick={() => setScanOpen(true)}><Camera className="h-4 w-4" /> Scan bill photo</Button> : null}
             {canManage ? <Button onClick={openCreate}><Plus className="h-4 w-4" /> New recipe</Button> : null}
           </>
         }
@@ -262,6 +266,14 @@ export default function RecipesPage() {
           <Field label="Method / instructions"><Textarea rows={3} value={form.instructions} onChange={(e) => setForm({ ...form, instructions: e.target.value })} placeholder="Optional preparation steps" /></Field>
         </div>
       </Modal>
+      <BillScanModal
+        open={scanOpen}
+        onClose={() => setScanOpen(false)}
+        onSuccess={(res) => {
+          void invalidate();
+          if (res.recipe?.id) setDetailId(res.recipe.id);
+        }}
+      />
     </div>
   );
 }

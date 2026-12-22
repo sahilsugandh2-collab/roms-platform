@@ -61,6 +61,11 @@ async function main() {
     if (existing === 0) {
       const rows = t.permissions.map((c) => ({ roleId: role!.id, permissionId: permByCode.get(c)! })).filter((r) => r.permissionId);
       if (rows.length) await prisma.rolePermission.createMany({ data: rows, skipDuplicates: true });
+    } else if (t.permissions.includes('inventory:bill_scan')) {
+      const billScanPermId = permByCode.get('inventory:bill_scan');
+      if (billScanPermId) {
+        await prisma.rolePermission.createMany({ data: [{ roleId: role.id, permissionId: billScanPermId }], skipDuplicates: true });
+      }
     }
     roleByCode.set(t.code, role.id);
   }

@@ -382,6 +382,57 @@ export const recipeSchema = z.object({
     .min(1, 'Add at least one ingredient'),
 });
 
+export const billScanLineSchema = z.object({
+  rawName: shortText('Product name', 150),
+  inventoryItemId: nullableUuid,
+  createNewItem: z.boolean().default(false),
+  newItemName: optionalText(120),
+  newItemSku: optionalText(40),
+  newItemCategoryId: nullableUuid,
+  quantity: positiveNumber,
+  unitId: uuid,
+  unitPrice: nonNegativeNumber.default(0),
+  wastagePercent: nonNegativeNumber.max(100).default(0),
+  includeInRecipe: z.boolean().default(true),
+  updateInventory: z.boolean().default(true),
+  notes: optionalText(200),
+});
+
+export const billScanRecipeSchema = z.object({
+  mode: z.enum(['CREATE', 'NEW_VERSION', 'NONE']).default('CREATE'),
+  menuItemId: nullableUuid,
+  recipeId: nullableUuid,
+  newMenuItem: z
+    .object({
+      name: shortText('Dish name', 120),
+      categoryId: nullableUuid,
+      basePrice: nonNegativeNumber.default(0),
+      taxRate: nonNegativeNumber.max(100).default(5),
+      isVeg: z.boolean().default(true),
+    })
+    .optional()
+    .nullable(),
+  name: optionalText(120),
+  yieldQty: positiveNumber.default(1),
+  yieldUnit: optionalText(30),
+  portionSize: optionalText(40),
+  instructions: optionalText(3000),
+});
+
+export const billScanApplySchema = z.object({
+  outletId: uuid,
+  locationId: uuid,
+  mode: z.enum(['STOCK_IN', 'STOCK_OUT']).default('STOCK_IN'),
+  imageUrl: optionalText(500),
+  vendorName: optionalText(150),
+  billNumber: optionalText(80),
+  billDate: optionalText(30),
+  updateUnitCosts: z.boolean().default(true),
+  recipe: billScanRecipeSchema.optional().nullable(),
+  lines: z.array(billScanLineSchema).min(1, 'Include at least one product line'),
+  idempotencyKey: z.string().min(8).max(100).optional(),
+});
+
 // ─────────────────────────── procurement ───────────────────────────
 export const supplierSchema = z.object({
   name: shortText('Supplier name', 150),

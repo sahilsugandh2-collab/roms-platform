@@ -137,6 +137,48 @@ export const api = {
     const res = await request<T>('DELETE', path, undefined, options);
     return res.data;
   },
+  async upload<T = any>(path: string, formData: FormData, options: RequestOptions = {}): Promise<T> {
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    const token = getStoredToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    if (activeOutletHeader && !options.noOutlet) headers['x-outlet-id'] = activeOutletHeader;
+
+    let res: Response;
+    try {
+      res = await fetch(`${API_BASE}${path}`, {
+        method: 'POST',
+        headers,
+        credentials: 'include',
+        cache: 'no-store',
+        body: formData,
+      });
+    } catch {
+      throw new ApiError(0, 'NETWORK_ERROR', 'Cannot reach the ROMS API. Check that the API server is running.');
+    }
+
+    let json: Envelope<T> | null = null;
+    const text = await res.text();
+    if (text) {
+      try {
+        json = JSON.parse(text) as Envelope<T>;
+      } catch {
+        json = null;
+      }
+    }
+
+    if (!res.ok) {
+      const err = json && typeof json === 'object' && 'error' in json ? json.error : undefined;
+      const code = err?.code ?? `HTTP_${res.status}`;
+      const message = err?.message ?? `Request failed with status ${res.status}`;
+      if (res.status === 401 && !options.silent401) {
+        setStoredToken(null);
+        if (onUnauthorized) onUnauthorized();
+      }
+      throw new ApiError(res.status, code, message, err?.details);
+    }
+
+    return (json?.data ?? undefined) as T;
+  },
 };
 
 export function qs(params: Record<string, string | number | boolean | null | undefined>): string {

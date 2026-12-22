@@ -3,10 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { AlertTriangle, ArrowLeftRight, ArrowRight, ClipboardCheck, Eye, Package, Plus, RefreshCw, Scale, Search, Settings2, SlidersHorizontal, Trash2, Truck } from 'lucide-react';
+import { AlertTriangle, ArrowLeftRight, ArrowRight, Camera, ClipboardCheck, Eye, Package, Plus, RefreshCw, Scale, Search, Settings2, SlidersHorizontal, Sparkles, Trash2, Truck } from 'lucide-react';
 import { api, qs } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { errMsg, fmtDateTime, inr, num, qty, titleCase } from '@/lib/format';
+import { BillScanModal } from '@/components/bill-scan-modal';
 import {
   AccessDenied, Badge, Button, Card, CardHeader, EmptyState, ErrorBlock, ErrorNote, Field, Input, LoadingBlock, Modal, PageHeader, Select, StatusBadge, Table, Tabs, Td, Textarea, Th,
 } from '@/components/ui';
@@ -37,6 +38,8 @@ export default function InventoryPage() {
   const canAdjust = can('inventory:adjust');
   const canApprove = can('inventory:approve_adjustment');
   const canCount = can('inventory:count');
+  const canBillScan = can('inventory:bill_scan') || (can('inventory:adjust') && can('recipes:manage'));
+  const [scanOpen, setScanOpen] = useState(false);
   const [tab, setTab] = useState<TabId>('stock');
   const [focusItemId, setFocusItemId] = useState('');
   const [focusLocId, setFocusLocId] = useState('');
@@ -47,11 +50,12 @@ export default function InventoryPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const deepLinkDone = useRef(false);
 
-  // Deep links from backend notifications/jobs: ?tab=<tab>&itemId=<inventoryItemId>&locationId=<locationId>
+  // Deep links from backend notifications/jobs: ?tab=<tab>&itemId=<inventoryItemId>&locationId=<locationId>&scanBill=1
   useEffect(() => {
     if (deepLinkDone.current) return;
     deepLinkDone.current = true;
     const params = new URLSearchParams(window.location.search);
+    if (params.get('scanBill') === '1' && canBillScan) setScanOpen(true);
     const nextTab = params.get('tab');
     const validTabs: TabId[] = ['stock', 'adjustments', 'transfers', 'counts', 'movements', 'setup'];
     if (nextTab && (validTabs as string[]).includes(nextTab)) setTab(nextTab as TabId);
@@ -63,7 +67,7 @@ export default function InventoryPage() {
       setLowOnly(false);
       setSearch('');
     }
-  }, []);
+  }, [canBillScan]);
 
   // Queries
   const stockQ = useQuery({ queryKey: ['inv-stock', outletId], queryFn: () => api.get<StockRow[]>(`/inventory/stock-levels${qs({ outletId })}`), enabled: canRead && !!outletId });
@@ -305,11 +309,29 @@ export default function InventoryPage() {
         actions={
           <>
             <Button variant="outline" onClick={() => { stockQ.refetch(); movesQ.refetch(); adjQ.refetch(); transfersQ.refetch(); countsQ.refetch(); }} loading={stockQ.isFetching}><RefreshCw className="h-4 w-4" /> Refresh</Button>
+            {canBillScan ? <Button variant="secondary" onClick={() => setScanOpen(true)}><Camera className="h-4 w-4" /> Scan Bill → Recipe</Button> : null}
             {canAdjust ? <Button variant="outline" onClick={() => openMan()}><Scale className="h-4 w-4" /> Wastage / issue</Button> : null}
             {canAdjust ? <Button onClick={() => openAdj()}><SlidersHorizontal className="h-4 w-4" /> Adjustment</Button> : null}
           </>
         }
       />
+
+      {canBillScan ? (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-orange-200 bg-gradient-to-r from-orange-50 via-amber-50/70 to-white px-4 py-3 shadow-sm">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-600 text-white shadow-sm">
+              <Sparkles className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-sm font-bold text-slate-900">Add a recipe from a bill photo</div>
+              <p className="text-xs text-slate-600">Snap a purchase or prep bill — AI extracts ingredients, links or creates inventory items, builds the recipe, and updates stock automatically.</p>
+            </div>
+          </div>
+          <Button onClick={() => setScanOpen(true)}>
+            <Camera className="h-4 w-4" /> Click / Upload Bill
+          </Button>
+        </div>
+      ) : null}
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi label="Stock value" value={inr(kpis.value)} tone="text-slate-900" />
@@ -694,6 +716,7 @@ export default function InventoryPage() {
           </div>
         )}
       </Modal>
+      <BillScanModal open={scanOpen} onClose={() => setScanOpen(false)} onSuccess={() => { void invalidate(); }} />
     </div>
   );
 }

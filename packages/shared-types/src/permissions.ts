@@ -44,6 +44,7 @@ export const PERMISSIONS = [
   { code: 'inventory:count', module: 'inventory', action: 'count', description: 'Create, submit and approve physical stock counts' },
   { code: 'recipes:read', module: 'recipes', action: 'read', description: 'View recipes and food costs' },
   { code: 'recipes:manage', module: 'recipes', action: 'manage', description: 'Create and version recipes' },
+  { code: 'inventory:bill_scan', module: 'inventory', action: 'bill_scan', description: 'Scan bill photos with AI to create or version recipes and update stock' },
   // Procurement
   { code: 'suppliers:read', module: 'suppliers', action: 'read', description: 'View suppliers' },
   { code: 'suppliers:manage', module: 'suppliers', action: 'manage', description: 'Manage suppliers' },
@@ -118,7 +119,7 @@ export const ROLE_TEMPLATES: RoleTemplateDef[] = [
       'pos:operate', 'orders:read', 'orders:manage', 'orders:discount', 'orders:cancel', 'orders:serve',
       'payments:create', 'payments:refund_request', 'payments:refund_approve',
       'kitchen:read', 'kitchen:update', 'kitchen:manage',
-      'inventory:read', 'inventory:manage', 'inventory:adjust', 'inventory:approve_adjustment', 'inventory:count',
+      'inventory:read', 'inventory:manage', 'inventory:adjust', 'inventory:approve_adjustment', 'inventory:count', 'inventory:bill_scan',
       'recipes:read', 'recipes:manage', 'suppliers:read', 'suppliers:manage',
       'procurement:read', 'procurement:request', 'procurement:manage', 'procurement:approve', 'procurement:receive', 'procurement:pay',
       'tasks:read', 'tasks:manage', 'tasks:update', 'tasks:verify',
@@ -139,7 +140,7 @@ export const ROLE_TEMPLATES: RoleTemplateDef[] = [
       'pos:operate', 'orders:read', 'orders:manage', 'orders:discount', 'orders:cancel', 'orders:serve',
       'payments:create', 'payments:refund_request', 'payments:refund_approve',
       'kitchen:read', 'kitchen:update', 'kitchen:manage',
-      'inventory:read', 'inventory:manage', 'inventory:adjust', 'inventory:approve_adjustment', 'inventory:count',
+      'inventory:read', 'inventory:manage', 'inventory:adjust', 'inventory:approve_adjustment', 'inventory:count', 'inventory:bill_scan',
       'recipes:read', 'suppliers:read',
       'procurement:read', 'procurement:request', 'procurement:approve', 'procurement:receive',
       'tasks:read', 'tasks:manage', 'tasks:update', 'tasks:verify',
@@ -170,7 +171,7 @@ export const ROLE_TEMPLATES: RoleTemplateDef[] = [
     permissions: [
       'dashboard:read', 'orders:read', 'orders:manage', 'orders:serve',
       'kitchen:read', 'kitchen:update', 'kitchen:manage',
-      'menu:read', 'recipes:read', 'inventory:read', 'procurement:request', 'procurement:read',
+      'menu:read', 'recipes:read', 'inventory:read', 'inventory:bill_scan', 'procurement:request', 'procurement:read',
       'tasks:read', 'tasks:manage', 'tasks:update', 'tasks:verify',
       'employees:read', 'attendance:mark', 'reports:read', 'quality:read', 'quality:manage', 'notifications:read',
     ],
@@ -182,7 +183,7 @@ export const ROLE_TEMPLATES: RoleTemplateDef[] = [
     description: 'Works on assigned kitchen tickets and station items.',
     permissions: [
       'dashboard:read', 'orders:read', 'kitchen:read', 'kitchen:update',
-      'recipes:read', 'inventory:read', 'tasks:read', 'tasks:update',
+      'recipes:read', 'inventory:read', 'inventory:bill_scan', 'tasks:read', 'tasks:update',
       'quality:read', 'quality:manage', 'notifications:read',
     ],
     defaultScope: 'outlets',
@@ -193,7 +194,7 @@ export const ROLE_TEMPLATES: RoleTemplateDef[] = [
     description: 'Manages raw materials, stock ledger, counts, wastage and transfers.',
     permissions: [
       'dashboard:read', 'inventory:read', 'inventory:manage', 'inventory:adjust',
-      'inventory:approve_adjustment', 'inventory:count', 'recipes:read', 'menu:read',
+      'inventory:approve_adjustment', 'inventory:count', 'inventory:bill_scan', 'recipes:read', 'menu:read',
       'suppliers:read', 'procurement:read', 'procurement:request', 'procurement:receive',
       'tasks:read', 'tasks:manage', 'tasks:update', 'reports:read', 'reports:export',
       'audit:read', 'notifications:read',

@@ -6,7 +6,7 @@ import {
   Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, BarChart, Bar,
 } from 'recharts';
 import {
-  AlertTriangle, ArrowRight, BadgeIndianRupee, ClipboardList, Clock, IndianRupee, PackageX, ReceiptText, ShoppingBag, TrendingUp, Users,
+  AlertTriangle, ArrowRight, BadgeIndianRupee, Camera, ClipboardList, Clock, IndianRupee, PackageX, ReceiptText, ShoppingBag, TrendingUp, Users,
 } from 'lucide-react';
 import { api, qs } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -57,6 +57,13 @@ export default function DashboardPage() {
         subtitle={outlet ? `${outlet.name} · Operations overview for today and the trailing 14 days` : 'Operations overview'}
         actions={
           <>
+            {can('inventory:bill_scan') || (can('inventory:adjust') && can('recipes:manage')) ? (
+              <Link href="/inventory?scanBill=1">
+                <Button variant="outline">
+                  <Camera className="h-4 w-4" /> Scan Bill → Recipe
+                </Button>
+              </Link>
+            ) : null}
             {can('pos:operate') ? (
               <Link href="/pos">
                 <Button>
@@ -196,9 +203,16 @@ export default function DashboardPage() {
                 title="Low stock alerts"
                 subtitle="At or below reorder level"
                 actions={
-                  <Link href="/inventory" className="inline-flex items-center gap-1 text-xs font-semibold text-orange-700 hover:underline">
-                    Inventory <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
+                  <div className="flex items-center gap-2.5">
+                    {can('inventory:bill_scan') || (can('inventory:adjust') && can('recipes:manage')) ? (
+                      <Link href="/inventory?scanBill=1" className="inline-flex items-center gap-1 text-xs font-semibold text-orange-700 hover:underline">
+                        <Camera className="h-3.5 w-3.5" /> Scan bill
+                      </Link>
+                    ) : null}
+                    <Link href="/inventory" className="inline-flex items-center gap-1 text-xs font-semibold text-orange-700 hover:underline">
+                      Inventory <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
                 }
               />
               {data.inventory.lowStockItems.length === 0 ? (
