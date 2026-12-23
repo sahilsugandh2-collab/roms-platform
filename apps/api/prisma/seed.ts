@@ -1,4 +1,6 @@
 /* eslint-disable no-console */
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { PrismaClient } from '@prisma/client';
 import { createHash, randomBytes } from 'node:crypto';
 import { DEMO_ACCOUNTS, PERMISSIONS, ROLE_TEMPLATES } from '@roms/shared-types';
@@ -7,6 +9,11 @@ import { StockLedgerService } from '../src/modules/inventory/stock-ledger.servic
 import { round4 } from '../src/common/dates';
 import * as D from './seed-data';
 import { seedDemoData } from './seed-demo';
+
+const envFile = resolve(process.cwd(), '.env');
+if (existsSync(envFile) && typeof process.loadEnvFile === 'function') {
+  process.loadEnvFile(envFile);
+}
 
 const prisma = new PrismaClient({ log: ['warn', 'error'] });
 const ledger = new StockLedgerService(prisma as any);
